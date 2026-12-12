@@ -1,0 +1,68 @@
+const $ = id => document.getElementById(id);
+const fa = n => n.toLocaleString("fa-IR");
+const money = n => fa(n) + " تومان";
+
+// ===== THEME =====
+const root = document.documentElement;
+function paintThemeIcon() {
+    const dark = root.dataset.theme === "dark";
+    $("themeToggle").textContent = dark ? "☀" : "☾";
+    $("themeToggle").title = dark ? "حالت روشن" : "حالت تاریک";
+}
+$("themeToggle").addEventListener("click", () => {
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    try { localStorage.setItem("theme", root.dataset.theme); } catch (e) {}
+    paintThemeIcon();
+});
+paintThemeIcon();
+
+// ===== OPENING: brand reveal, then circle wipe (no skip, no loading feel) =====
+document.body.style.overflow = "hidden";
+setTimeout(() => { $("intro").classList.add("hide"); document.body.style.overflow = ""; }, 2400);
+
+// ===== BROKEN IMAGES: keep the gradient =====
+document.querySelectorAll("img.cur, .item img").forEach(img => {
+    const bad = () => { img.removeAttribute("src"); img.alt = ""; };
+    img.addEventListener("error", bad);
+    if (img.complete && img.naturalWidth === 0 && img.getAttribute("src")) bad();
+});
+
+// ===== HERO MOSAIC: tiles change one by one with a wipe =====
+const HERO_COUNT = 5;   // how many hero-N.jpg files are in images/
+const tiles = [...document.querySelectorAll(".tile")];
+const pool = Array.from({ length: HERO_COUNT }, (_, i) => "images/hero-" + (i + 1) + ".jpg");
+let turn = 0;
+
+function setTile(tile, src) {
+    const cur = tile.querySelector(".cur"), next = tile.querySelector(".next");
+    next.onload = () => {
+        tile.classList.add("wipe");
+        setTimeout(() => { cur.src = src; tile.classList.remove("wipe"); }, 950);
+    };
+    next.src = src;
+}
+function shuffleTile() {
+    const tile = tiles[turn++ % tiles.length];
+    const shown = tiles.map(t => t.querySelector(".cur").getAttribute("src"));
+    const fresh = pool.find(src => !shown.includes(src));
+    if (fresh) return setTile(tile, fresh);                 // more photos than tiles: bring a new one
+    const other = tiles[turn % tiles.length];               // same number: swap with the next tile
+    const a = tile.querySelector(".cur").getAttribute("src"), b = other.querySelector(".cur").getAttribute("src");
+    if (a && b) { setTile(tile, b); setTile(other, a); }
+}
+setInterval(shuffleTile, 2400);
+
+// ===== MENU PRICES + FILTER =====
+document.querySelectorAll("[data-price]").forEach(s => { s.textContent = money(Number(s.dataset.price)); });
+const buttons = document.querySelectorAll(".category");
+const items = document.querySelectorAll(".item");
+buttons.forEach(btn => btn.addEventListener("click", () => {
+    buttons.forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    const c = btn.dataset.category;
+    items.forEach(it => it.classList.toggle("hidden", c !== "all" && it.dataset.category !== c));
+}));
+
+// ===== REVEAL ON SCROLL =====
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .12 });
+document.querySelectorAll(".reveal").forEach(el => io.observe(el));
